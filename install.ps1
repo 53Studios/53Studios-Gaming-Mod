@@ -53,15 +53,15 @@ function Install-53StudiosGamingMod {
     }
 
     Write-Host "`n  53Studios Gaming Mod" -ForegroundColor Magenta
-    Write-Host "  OmniRoute + graphify + gamedev skills + superpowers + FreeLLMAPI"
+    Write-Host "  OmniRoute + graphify + gamedev skills + superpowers"
 
-    Step '1/6 Requirements (Git, Node.js, Python)'
+    Step '1/5 Requirements (Git, Node.js, Python)'
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Install-Requirement 'Git' 'Git.Git' }
     if (-not (Test-Node)) { Install-Requirement 'Node.js LTS' 'OpenJS.NodeJS.LTS' }
     $python = Get-Python
     if (-not $python) { Install-Requirement 'Python 3.12' 'Python.Python.3.12'; $python = Get-Python }
 
-    Step '2/6 OmniRoute'
+    Step '2/5 OmniRoute'
     $omniDir = "$env:APPDATA\omniroute"
     if (Test-Node) {
         $omni = "$(npm.cmd config get prefix)".Trim() + '\omniroute.cmd'
@@ -96,7 +96,7 @@ function Install-53StudiosGamingMod {
         } else { $results['OmniRoute'] = 'FAILED (npm install)' }
     } else { $results['OmniRoute'] = 'SKIPPED (Node.js 22.22+, 24, 25 or 26 needed)' }
 
-    Step '3/6 graphify'
+    Step '3/5 graphify'
     if ($python) {
         $oldHome = $env:PIPX_HOME; $oldBin = $env:PIPX_BIN_DIR
         $env:PIPX_HOME = "$env:USERPROFILE\pipx"; $env:PIPX_BIN_DIR = "$env:USERPROFILE\.local\bin"
@@ -115,7 +115,7 @@ function Install-53StudiosGamingMod {
         $env:PIPX_HOME = $oldHome; $env:PIPX_BIN_DIR = $oldBin
     } else { $results['graphify'] = 'SKIPPED (Python 3.11.5 - 3.14 needed)' }
 
-    Step '4/6 Claude Code plugins (gamedev skills, superpowers)'
+    Step '4/5 Claude Code plugins (gamedev skills, superpowers)'
     $claude = Get-ClaudeExe
     if ($claude) {
         $have = & $claude plugin list | Out-String
@@ -132,34 +132,7 @@ function Install-53StudiosGamingMod {
         $results['superpowers'] = 'SKIPPED (install Claude Code, then run this again)'
     }
 
-    Step '5/6 FreeLLMAPI'
-    $freeExe = "$env:LOCALAPPDATA\Programs\freellmapi-desktop\FreeLLMAPI.exe"
-    if (Test-Path $freeExe) { Note 'Already installed.' }
-    else {
-        $tmp = Join-Path $env:TEMP ('53studios-' + [guid]::NewGuid().ToString('N'))
-        try {
-            New-Item -ItemType Directory -Force $tmp -ErrorAction Stop | Out-Null
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/tashfeenahmed/freellmapi/releases/latest' -Headers @{ 'User-Agent' = 'installer' } -ErrorAction Stop
-            $asset = $rel.assets | Where-Object { $_.name -like 'FreeLLMAPI-Setup-*.exe' } | Select-Object -First 1
-            if (-not $asset -or -not $asset.digest) { throw 'No installer with a published SHA-256 was found.' }
-            $setup = Join-Path $tmp $asset.name
-            Note "Downloading $($asset.name)"
-            Invoke-WebRequest $asset.browser_download_url -OutFile $setup -UseBasicParsing -ErrorAction Stop
-            $hash = 'sha256:' + (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
-            if ($hash -ne $asset.digest) { throw 'The SHA-256 of the download does not match. It was not run.' }
-            Start-Process $setup -ArgumentList '/S' -Wait -ErrorAction Stop
-        } catch { Write-Warning "FreeLLMAPI: $_" }
-        finally { if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue } }
-    }
-    if (Test-Path $freeExe) {
-        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup') + '\FreeLLMAPI.lnk')
-        $lnk.TargetPath = $freeExe; $lnk.WorkingDirectory = Split-Path $freeExe; $lnk.Save()
-        # Started through Explorer, so it keeps running after this window is closed.
-        if (-not (Get-Process FreeLLMAPI -ErrorAction SilentlyContinue)) { Start-Process explorer.exe "`"$freeExe`"" }
-        $results['FreeLLMAPI'] = 'OK - in the system tray'
-    } else { $results['FreeLLMAPI'] = 'FAILED - https://github.com/tashfeenahmed/freellmapi/releases/latest' }
-
-    Step '6/6 Automatic use in Claude Code'
+    Step '5/5 Automatic use in Claude Code'
     $md = "$env:USERPROFILE\.claude\CLAUDE.md"
     New-Item -ItemType Directory -Force (Split-Path $md) | Out-Null
     $block = @(
